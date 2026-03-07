@@ -16,8 +16,11 @@ class LoginScreen extends StatelessWidget {
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: () {
-                // Pop back to SearchScreen with result = true (logged in)
-                Navigator.of(context).pop(true);
+                if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop(true);
+                } else {
+                  Navigator.of(context).pushReplacementNamed('/search');
+                }
               },
               child: const Text('Continue to App'),
             ),

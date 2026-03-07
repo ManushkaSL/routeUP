@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 
 import 'leaderboard_screen.dart';
-import 'login_screen.dart';
 import 'notifications_screen.dart';
 import 'profile_screen.dart';
 
@@ -18,6 +17,10 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen>
     with TickerProviderStateMixin {
+  // Logged-in state
+  late bool _isLoggedIn;
+  String? _userAvatarUrl;
+
   // Search field controllers
   final TextEditingController _fromController = TextEditingController();
   final TextEditingController _toController = TextEditingController();
@@ -33,10 +36,6 @@ class _SearchScreenState extends State<SearchScreen>
 
   List<String> _suggestions = [];
   int _selectedNavIndex = 0;
-
-  // Auth state (mirrors widget props but can update after login)
-  late bool _isLoggedIn;
-  late String? _userAvatarUrl;
 
   // Form validation
   bool _fromError = false;
@@ -395,7 +394,9 @@ class _SearchScreenState extends State<SearchScreen>
 
   @override
   void dispose() {
-    for (final c in _navControllers) c.dispose();
+    for (final c in _navControllers) {
+      c.dispose();
+    }
     _searchAnimController.dispose();
     _fromController.dispose();
     _toController.dispose();
@@ -406,35 +407,40 @@ class _SearchScreenState extends State<SearchScreen>
     super.dispose();
   }
 
-  /// Called when tapping the avatar in the AppBar OR the Profile nav tab.
-  /// - Not logged in → push LoginScreen, await result, update state.
-  /// - Logged in      → go straight to the Profile tab.
-  Future<void> _navigateToLoginOrProfile() async {
-    if (!_isLoggedIn) {
-      final result = await Navigator.of(
-        context,
-      ).push<bool>(MaterialPageRoute(builder: (_) => const LoginScreen()));
-      if (result == true && mounted) {
+  Future<void> _onNavTap(int index) async {
+    // If tapping Profile (index 3) while not logged in, go to login first
+    if (index == 3 && !_isLoggedIn) {
+      final loggedIn = await Navigator.of(context).pushNamed<bool>('/login');
+      if (loggedIn == true) {
         setState(() {
           _isLoggedIn = true;
-          _selectedNavIndex = 3; // jump to Profile tab after login
+          _selectedNavIndex = 3;
         });
       }
-    } else {
-      setState(() => _selectedNavIndex = 3);
-    }
-  }
-
-  void _onNavTap(int index) {
-    // Profile tab requires login
-    if (index == 3) {
-      _navigateToLoginOrProfile();
       return;
     }
+
     setState(() => _selectedNavIndex = index);
     final controller = _navControllers[index];
     controller.reset();
     controller.forward();
+  }
+
+  Future<void> _handleAvatarTap() async {
+    if (_isLoggedIn) {
+      setState(() {
+        _selectedNavIndex = 3;
+      });
+      return;
+    }
+
+    final loggedIn = await Navigator.of(context).pushNamed<bool>('/login');
+    if (loggedIn == true) {
+      setState(() {
+        _isLoggedIn = true;
+        _selectedNavIndex = 3;
+      });
+    }
   }
 
   @override
@@ -509,7 +515,7 @@ class _SearchScreenState extends State<SearchScreen>
                                       composition.duration;
                                 },
                                 fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) => Icon(
+                                errorBuilder: (_, _, _) => Icon(
                                   _fallbackIcon(index),
                                   color: isSelected
                                       ? const Color(0xFF1E5FAD)
@@ -553,9 +559,7 @@ class _SearchScreenState extends State<SearchScreen>
       case 2:
         return const LeaderboardScreen();
       case 3:
-        // Only show ProfileScreen if actually logged in;
-        // _navigateToLoginOrProfile handles the redirect otherwise.
-        return _isLoggedIn ? const ProfileScreen() : _buildHomeContent();
+        return const ProfileScreen();
       case 0:
       default:
         return _buildHomeContent();
@@ -593,7 +597,7 @@ class _SearchScreenState extends State<SearchScreen>
                     bottom: navBottomPad,
                   ),
                   itemCount: _suggestions.length,
-                  separatorBuilder: (_, __) => SizedBox(height: sh * 0.01),
+                  separatorBuilder: (_, _) => SizedBox(height: sh * 0.01),
                   itemBuilder: (context, i) {
                     final s = _suggestions[i];
                     final isRoute = _activeField == _ActiveField.route;
@@ -717,7 +721,7 @@ class _SearchScreenState extends State<SearchScreen>
                           bottom: navBottomPad,
                         ),
                         itemCount: _searchResults.length,
-                        separatorBuilder: (_, __) =>
+                        separatorBuilder: (_, _) =>
                             SizedBox(height: sh * 0.015),
                         itemBuilder: (context, i) =>
                             _buildBusResultCard(_searchResults[i], sw, sh),
@@ -737,7 +741,7 @@ class _SearchScreenState extends State<SearchScreen>
                           width: sw * 0.45,
                           height: sw * 0.45,
                           fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => Icon(
+                          errorBuilder: (_, _, _) => Icon(
                             Icons.directions_bus_rounded,
                             color: const Color(0xFF1E5FAD),
                             size: sw * 0.18,
@@ -803,7 +807,7 @@ class _SearchScreenState extends State<SearchScreen>
                       'assets/images/routeUP_logo.png',
                       width: sw * 0.07,
                       height: sw * 0.07,
-                      errorBuilder: (_, __, ___) => Icon(
+                      errorBuilder: (_, _, _) => Icon(
                         Icons.directions_bus_rounded,
                         color: const Color(0xFF1E5FAD),
                         size: sw * 0.065,
@@ -820,11 +824,8 @@ class _SearchScreenState extends State<SearchScreen>
                       ),
                     ),
                     const Spacer(),
-                    // ── FIX: removed duplicate GestureDetector block,
-                    //    kept only the correct one using widget.isLoggedIn
-                    //    and widget.userAvatarUrl ──
                     GestureDetector(
-                      onTap: _navigateToLoginOrProfile,
+                      onTap: _handleAvatarTap,
                       behavior: HitTestBehavior.opaque,
                       child: _isLoggedIn
                           ? CircleAvatar(
@@ -1309,7 +1310,7 @@ class _SearchScreenState extends State<SearchScreen>
                   ),
                 ],
               ),
-              errorBuilder: (_, __, ___) => const Icon(
+              errorBuilder: (_, _, _) => const Icon(
                 Icons.search_rounded,
                 color: Color(0xFF1E5FAD),
                 size: 32,
@@ -1892,6 +1893,7 @@ class _LiveLocationPopup extends StatelessWidget {
   }
 
   Widget _buildMapView(BuildContext context, double sw, double sh) {
+    // Simulated map with a custom painter showing route + bus pin
     return SizedBox(
       height: sh * 0.38,
       child: ClipRect(
@@ -2104,6 +2106,8 @@ class _MapPainter extends CustomPainter {
     required this.toLng,
   });
 
+  // Map lat/lng range to canvas coords
+  // Sri Lanka approx bounding box: lat 5.9–9.9, lng 79.7–81.9
   Offset _toCanvas(double lat, double lng, Size size) {
     const minLat = 5.9, maxLat = 9.9;
     const minLng = 79.7, maxLng = 81.9;
