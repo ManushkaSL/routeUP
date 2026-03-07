@@ -31,6 +31,8 @@ dependencies:
   flutter:
     sdk: flutter
 
+  lottie: ^3.1.0
+
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
@@ -60,6 +62,13 @@ flutter:
 
   assets:
     - assets/video/logo_animation.mp4
+    - assets/images/routeUP_logo.png
+    - "assets/animations/Bus Transport.json"
+    - "assets/icons/Home.json"
+    - "assets/icons/Speaker.json"
+    - "assets/icons/Signal Icon.json"
+    - "assets/icons/Face Scanner Icon.json"
+    - "assets/icons/Research Icon.json"
 
   # To add assets to your application, add an assets section, like this:
   # assets:
